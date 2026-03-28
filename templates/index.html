@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Personal Expense Tracker</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+
+<!-- ── Auth overlay ─────────────────────────────────────── -->
+<div id="auth-overlay">
+  <div class="auth-card">
+    <h2>💰 Expense Tracker</h2>
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+      <button class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+    </div>
+
+    <!-- Login form -->
+    <div id="form-login">
+      <div class="form-group"><label>Email</label><input id="l-email" type="email" /></div>
+      <div class="form-group"><label>Password</label><input id="l-password" type="password" /></div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div id="l-error" class="auth-error"></div>
+    </div>
+
+    <!-- Register form -->
+    <div id="form-register" style="display:none">
+      <div class="form-group"><label>Display Name</label><input id="r-name" type="text" /></div>
+      <div class="form-group"><label>Email</label><input id="r-email" type="email" /></div>
+      <div class="form-group"><label>Password (min 8 chars)</label><input id="r-password" type="password" /></div>
+      <div class="form-group"><label>WhatsApp Number (e.g. +14165551234)</label><input id="r-wa" type="text" placeholder="+14165551234" /></div>
+      <button class="btn-primary" onclick="doRegister()">Create Account</button>
+      <div id="r-error" class="auth-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Main App ──────────────────────────────────────────── -->
+<div id="app">
+  <nav>
+    <div class="logo">💰 <span>Expense</span> Tracker</div>
+    <div class="nav-tabs">
+      <button class="nav-tab active" onclick="showTab('dashboard')">Dashboard</button>
+      <button class="nav-tab" onclick="showTab('transactions')">Transactions</button>
+      <button class="nav-tab" onclick="showTab('upload')">Upload</button>
+      <button class="nav-tab" onclick="showTab('budgets')">Budgets</button>
+      <button class="nav-tab" onclick="showTab('settings')">Settings</button>
+    </div>
+    <span class="nav-user" id="nav-username"></span>
+    <button class="btn-logout" onclick="logout()">Sign Out</button>
+  </nav>
+
+  <main>
+
+    <!-- ── Dashboard ──────────────────────────────────── -->
+    <div class="tab-panel active" id="tab-dashboard">
+      <div class="flex-between mb-1">
+        <h2 class="section-title">Dashboard</h2>
+        <select id="dash-month" onchange="loadDashboard()" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.4rem 0.75rem;font-size:0.9rem;"></select>
+      </div>
+
+      <div class="cards-row" id="dash-cards">
+        <div class="card"><h3>Net Spend</h3><div class="big-num" id="d-net">—</div></div>
+        <div class="card"><h3>Budget</h3><div class="big-num" id="d-budget">—</div></div>
+        <div class="card"><h3>Debits</h3><div class="big-num" id="d-debits">—</div></div>
+        <div class="card"><h3>Credits (Refunds)</h3><div class="big-num" id="d-credits">—</div></div>
+      </div>
+
+      <div class="card mb-1" id="dash-progress-card" style="display:none">
+        <h3>Budget Usage</h3>
+        <div class="progress-wrap">
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="d-bar" style="width:0%"></div></div>
+          <div class="progress-label"><span id="d-bar-left"></span><span id="d-bar-right"></span></div>
+        </div>
+      </div>
+
+      <div class="flex-between mb-1">
+        <h2 class="section-title" style="font-size:1.1rem;">Top Vendors this Month</h2>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Vendor</th><th>Spend (CAD)</th><th># Txns</th></tr></thead>
+        <tbody id="dash-vendors"></tbody></table>
+      </div>
+
+      <div class="flex-between mb-1 mt-1">
+        <h2 class="section-title" style="font-size:1.1rem;">By Category</h2>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th>Category</th><th>Spend (CAD)</th><th># Txns</th></tr></thead>
+        <tbody id="dash-categories"></tbody></table>
+      </div>
+    </div>
+
+    <!-- ── Transactions ────────────────────────────────── -->
+    <div class="tab-panel" id="tab-transactions">
+      <div class="flex-between mb-1">
+        <h2 class="section-title">Transactions</h2>
+        <button class="btn-primary" style="width:auto;padding:0.5rem 1.25rem;font-size:0.9rem;" onclick="openAddTxn()">+ Add Manual</button>
+      </div>
+
+      <div class="filters">
+        <input id="f-month" type="month" onchange="loadTransactions()" style="color:var(--text)" placeholder="All months" />
+        <button class="btn-sm" style="padding:0.35rem 0.75rem;background:rgba(255,255,255,0.07);border:1px solid var(--border);border-radius:6px;color:var(--text-muted);cursor:pointer;" onclick="$('f-month').value='';loadTransactions()" title="Show all months">✕ All months</button>
+        <select id="f-type" onchange="loadTransactions()">
+          <option value="">All types</option>
+          <option value="debit">Debits</option>
+          <option value="credit">Credits</option>
+        </select>
+        <select id="f-source" onchange="loadTransactions()">
+          <option value="">All sources</option>
+          <option value="statement">Statement</option>
+          <option value="bill">Bill</option>
+          <option value="manual">Manual</option>
+        </select>
+        <input id="f-vendor" type="text" placeholder="Search vendor…" oninput="debounceLoad()" />
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Vendor</th><th>Place</th><th>Amount</th><th>Type</th><th>Category</th><th>Source</th><th></th></tr></thead>
+          <tbody id="txn-table"></tbody>
+        </table>
+      </div>
+      <div id="txn-empty" class="text-muted mt-1" style="display:none;text-align:center;padding:1.5rem">No transactions found.</div>
+
+      <!-- Add/Edit modal -->
+      <div id="txn-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:150;align-items:center;justify-content:center;">
+        <div class="card" style="width:min(500px,95vw);max-height:90vh;overflow-y:auto;">
+          <h3 id="txn-modal-title" style="font-size:1.1rem;margin-bottom:1rem;text-transform:none;letter-spacing:0;color:var(--text)">Add Transaction</h3>
+          <div class="inline-form">
+            <input type="hidden" id="txn-id" />
+            <div class="form-row">
+              <div><label>Date *</label><input id="txn-date" type="date" /></div>
+              <div><label>Amount (CAD) *</label><input id="txn-amount" type="number" step="0.01" min="0.01" /></div>
+            </div>
+            <div><label>Vendor *</label><input id="txn-vendor" type="text" /></div>
+            <div><label>Place</label><input id="txn-place" type="text" /></div>
+            <div class="form-row">
+              <div>
+                <label>Type *</label>
+                <select id="txn-type"><option value="debit">Debit</option><option value="credit">Credit</option></select>
+              </div>
+              <div>
+                <label>Category</label>
+                <select id="txn-category">
+                  <option value="">— none —</option>
+                  <option>Groceries</option><option>Dining</option><option>Transport</option>
+                  <option>Utilities</option><option>Entertainment</option><option>Healthcare</option>
+                  <option>Shopping</option><option>Travel</option><option>Insurance</option>
+                  <option>Subscription</option><option>Other</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;gap:0.75rem;justify-content:flex-end;margin-top:0.5rem;">
+              <button class="btn-sm btn-danger" onclick="closeTxnModal()">Cancel</button>
+              <button class="btn-primary" style="width:auto;padding:0.5rem 1.5rem;" onclick="saveTxn()">Save</button>
+            </div>
+          </div>
+          <div id="txn-modal-error" class="auth-error"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Upload ──────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-upload">
+      <h2 class="section-title">Upload Files</h2>
+
+      <div class="upload-grid">
+        <!-- Statement upload -->
+        <div class="upload-card" id="stmt-drop">
+          <div class="upload-icon">📃</div>
+          <h3>Credit Card Statement</h3>
+          <p>Upload a CSV or PDF bank/credit card statement. Transactions are extracted automatically.</p>
+          <input type="file" id="stmt-file" accept=".csv,.pdf" onchange="uploadStatement()" />
+          <button class="btn-upload" onclick="document.getElementById('stmt-file').click()">Choose File</button>
+          <div id="stmt-status" class="text-muted mt-1" style="font-size:0.85rem;"></div>
+        </div>
+
+        <!-- Bill upload -->
+        <div class="upload-card" id="bill-drop">
+          <div class="upload-icon">🧾</div>
+          <h3>Receipt / Bill Image</h3>
+          <p>Upload a photo or scan of a bill. GPT-4o extracts the date, vendor and amount.</p>
+          <input type="file" id="bill-file" accept="image/*" onchange="uploadBill()" />
+          <button class="btn-upload" onclick="document.getElementById('bill-file').click()">Choose Image</button>
+          <div id="bill-status" class="text-muted mt-1" style="font-size:0.85rem;"></div>
+        </div>
+      </div>
+
+      <div class="flex-between mb-1 mt-1">
+        <h2 class="section-title" style="font-size:1.1rem;">Recent Upload Jobs</h2>
+        <button class="btn-upload" onclick="loadJobs()">↻ Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>File</th><th>Type</th><th>Status</th><th>Extracted</th><th>Error</th><th>Date</th></tr></thead>
+          <tbody id="jobs-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Budgets ─────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-budgets">
+      <h2 class="section-title">Budgets</h2>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start">
+        <div class="card">
+          <h3 style="font-size:1rem;text-transform:none;color:var(--text);margin-bottom:1rem;">Set Monthly Budget</h3>
+          <div class="inline-form">
+            <div><label>Month</label><input id="b-month" type="month" /></div>
+            <div><label>Budget Amount (CAD)</label><input id="b-amount" type="number" step="0.01" min="1" /></div>
+            <div>
+              <label>Alert Threshold (%)</label>
+              <input id="b-threshold" type="number" min="1" max="200" value="100" />
+              <span class="text-muted" style="font-size:0.8rem;display:block;margin-top:0.2rem">Alert fires when spend reaches this % of budget</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <input id="b-wa" type="checkbox" checked style="width:auto;accent-color:var(--accent)" />
+              <label style="display:inline;margin:0">Enable WhatsApp alerts</label>
+            </div>
+            <button class="btn-primary" onclick="saveBudget()">Save Budget</button>
+            <div id="b-error" class="auth-error"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between" style="margin-bottom:0.75rem">
+            <h3 style="font-size:1rem;text-transform:none;color:var(--text)">Saved Budgets</h3>
+          </div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Month</th><th>Budget</th><th>Threshold</th><th>WhatsApp</th><th></th></tr></thead>
+            <tbody id="budgets-table"></tbody></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-between mb-1 mt-1">
+        <h2 class="section-title" style="font-size:1.1rem;">Alert History</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Month</th><th>Spent</th><th>Budget</th><th>Over by</th><th>Status</th><th>Sent at</th></tr></thead>
+          <tbody id="alerts-table"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Settings ───────────────────────────────────── -->
+    <div class="tab-panel" id="tab-settings">
+      <h2 class="section-title">Settings</h2>
+      <div style="max-width:480px">
+        <div class="card">
+          <h3 style="font-size:1rem;text-transform:none;color:var(--text);margin-bottom:1rem;">Profile</h3>
+          <div class="inline-form">
+            <div><label>Display Name</label><input id="s-name" type="text" /></div>
+            <div>
+              <label>WhatsApp Number</label>
+              <input id="s-wa" type="text" placeholder="+14165551234" />
+              <span class="text-muted" style="font-size:0.8rem;display:block;margin-top:0.2rem">Used for budget over-limit alerts via Twilio</span>
+            </div>
+            <div><label>New Password (leave blank to keep current)</label><input id="s-pw" type="password" /></div>
+            <button class="btn-primary" onclick="saveSettings()">Save Changes</button>
+            <button class="btn-primary" style="background:rgba(108,99,255,0.15);color:var(--accent);border:1px solid rgba(108,99,255,0.4);margin-top:-0.25rem;" onclick="testWhatsApp()">Send Test WhatsApp</button>
+            <div id="s-msg" class="auth-error" style="color:var(--accent-2)"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────
+let TOKEN = localStorage.getItem('et_token') || '';
+let currentUser = null;
+
+// ── Utilities ──────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function api(method, path, body) {
+  return fetch(`/api/v1${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(TOKEN ? { 'Authorization': `Bearer ${TOKEN}` } : {})
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(async r => {
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({ detail: r.statusText }));
+      throw new Error(err.detail || 'Request failed');
+    }
+    return r.status === 204 ? null : r.json();
+  });
+}
+
+function apiUpload(path, formData) {
+  return fetch(`/api/v1${path}`, {
+    method: 'POST',
+    headers: { 'Authorization': `Bearer ${TOKEN}` },
+    body: formData
+  }).then(async r => {
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({ detail: r.statusText }));
+      throw new Error(err.detail || 'Upload failed');
+    }
+    return r.json();
+  });
+}
+
+function fmt(n) { return n == null ? '—' : `$${parseFloat(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} CAD`; }
+function fmtDate(d) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('en-CA') : '—'; }
+function currentMonth() { return new Date().toISOString().slice(0, 7); }
+
+function showToast(msg, type = 'success') {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => t.className = 'toast', 3200);
+}
+
+// ── Auth ───────────────────────────────────────────────────────────────
+function switchAuthTab(tab) {
+  $('form-login').style.display = tab === 'login' ? '' : 'none';
+  $('form-register').style.display = tab === 'register' ? '' : 'none';
+  document.querySelectorAll('.auth-tab').forEach((b, i) => b.classList.toggle('active', (i === 0) === (tab === 'login')));
+}
+
+async function doLogin() {
+  $('l-error').textContent = '';
+  try {
+    const res = await api('POST', '/auth/login', { email: $('l-email').value, password: $('l-password').value });
+    TOKEN = res.access_token;
+    localStorage.setItem('et_token', TOKEN);
+    await bootApp();
+  } catch(e) { $('l-error').textContent = e.message; }
+}
+
+async function doRegister() {
+  $('r-error').textContent = '';
+  try {
+    const wa = $('r-wa').value.trim();
+    await api('POST', '/auth/register', {
+      email: $('r-email').value,
+      display_name: $('r-name').value,
+      password: $('r-password').value,
+      whatsapp_number: wa ? (wa.startsWith('whatsapp:') ? wa : `whatsapp:${wa.startsWith('+') ? wa : '+' + wa}`) : null
+    });
+    showToast('Account created! Please log in.');
+    switchAuthTab('login');
+  } catch(e) { $('r-error').textContent = e.message; }
+}
+
+function logout() {
+  TOKEN = '';
+  localStorage.removeItem('et_token');
+  currentUser = null;
+  $('app').classList.remove('visible');
+  $('auth-overlay').classList.remove('hidden');
+}
+
+// ── Boot ───────────────────────────────────────────────────────────────
+async function bootApp() {
+  try {
+    currentUser = await api('GET', '/auth/me');
+  } catch {
+    logout(); return;
+  }
+  $('nav-username').textContent = currentUser.display_name;
+  $('auth-overlay').classList.add('hidden');
+  $('app').classList.add('visible');
+  initMonthSelectors();
+  loadDashboard();
+}
+
+function initMonthSelectors() {
+  const mo = currentMonth();
+  $('dash-month').value = mo;
+  // f-month is intentionally left blank so all transactions are shown by default
+  $('b-month').value = mo;
+  // Populate month dropdown with last 12 months
+  const sel = $('dash-month');
+  sel.innerHTML = '';
+  for (let i = 0; i < 13; i++) {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+    const v = d.toISOString().slice(0, 7);
+    const opt = document.createElement('option');
+    opt.value = v; opt.textContent = v; sel.appendChild(opt);
+  }
+  sel.value = mo;
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────────
+async function loadDashboard() {
+  const month = $('dash-month').value;
+  try {
+    const r = await api('GET', `/reports/monthly/${month}`);
+    $('d-net').textContent = fmt(r.net_spend);
+    $('d-net').className = `big-num ${r.over_budget ? 'text-red' : 'text-green'}`;
+    $('d-budget').textContent = r.total_budget != null ? fmt(r.total_budget) : 'Not set';
+    $('d-debits').textContent = fmt(r.total_debits);
+    $('d-credits').textContent = fmt(r.total_credits);
+
+    if (r.total_budget != null) {
+      const pct = Math.min((r.net_spend / r.total_budget) * 100, 100);
+      const bar = $('d-bar');
+      bar.style.width = pct + '%';
+      bar.className = `progress-bar-fill ${pct >= 100 ? 'progress-over' : pct >= 80 ? 'progress-warn' : 'progress-ok'}`;
+      $('d-bar-left').textContent = `${pct.toFixed(0)}% used`;
+      $('d-bar-right').textContent = r.over_budget ? `⚠ Over by ${fmt(r.over_by)}` : `${fmt(r.remaining_budget)} remaining`;
+      $('dash-progress-card').style.display = '';
+    } else {
+      $('dash-progress-card').style.display = 'none';
+    }
+
+    $('dash-vendors').innerHTML = r.top_vendors.map(v =>
+      `<tr><td>${v.label}</td><td>${fmt(v.total)}</td><td>${v.count}</td></tr>`
+    ).join('') || '<tr><td colspan="3" class="text-muted">No data</td></tr>';
+
+    $('dash-categories').innerHTML = r.by_category.map(c =>
+      `<tr><td>${c.label}</td><td>${fmt(c.total)}</td><td>${c.count}</td></tr>`
+    ).join('') || '<tr><td colspan="3" class="text-muted">No data</td></tr>';
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Transactions ───────────────────────────────────────────────────────
+let loadTimer = null;
+function debounceLoad() { clearTimeout(loadTimer); loadTimer = setTimeout(loadTransactions, 400); }
+
+async function loadTransactions() {
+  const params = new URLSearchParams();
+  if ($('f-month').value) params.set('month', $('f-month').value);
+  if ($('f-type').value) params.set('transaction_type', $('f-type').value);
+  if ($('f-source').value) params.set('source_type', $('f-source').value);
+  if ($('f-vendor').value) params.set('vendor', $('f-vendor').value);
+  params.set('limit', '200');
+
+  try {
+    const rows = await api('GET', `/transactions?${params}`);
+    $('txn-empty').style.display = rows.length ? 'none' : '';
+    $('txn-table').innerHTML = rows.map(t => `
+      <tr>
+        <td>${fmtDate(t.transaction_date)}</td>
+        <td>${t.vendor}</td>
+        <td class="text-muted">${t.place || '—'}</td>
+        <td class="${t.transaction_type === 'debit' ? 'text-red' : 'text-green'}">${fmt(t.amount)}</td>
+        <td><span class="badge badge-${t.transaction_type}">${t.transaction_type}</span></td>
+        <td class="text-muted">${t.category || '—'}</td>
+        <td><span class="badge badge-${t.source_type}">${t.source_type}</span></td>
+        <td>
+          <button class="btn-sm btn-edit" onclick="openEditTxn(${t.id},'${t.transaction_date}','${t.vendor}','${t.place||''}',${t.amount},'${t.transaction_type}','${t.category||''}')">Edit</button>
+          <button class="btn-sm btn-danger" onclick="deleteTxn(${t.id})">Del</button>
+        </td>
+      </tr>`).join('');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+function openAddTxn() {
+  $('txn-id').value = '';
+  $('txn-modal-title').textContent = 'Add Transaction';
+  $('txn-date').value = new Date().toISOString().slice(0,10);
+  $('txn-vendor').value = ''; $('txn-place').value = '';
+  $('txn-amount').value = ''; $('txn-type').value = 'debit';
+  $('txn-category').value = '';
+  $('txn-modal-error').textContent = '';
+  $('txn-modal').style.display = 'flex';
+}
+
+function openEditTxn(id, date, vendor, place, amount, type, category) {
+  $('txn-id').value = id;
+  $('txn-modal-title').textContent = 'Edit Transaction';
+  $('txn-date').value = date; $('txn-vendor').value = vendor;
+  $('txn-place').value = place; $('txn-amount').value = amount;
+  $('txn-type').value = type; $('txn-category').value = category;
+  $('txn-modal-error').textContent = '';
+  $('txn-modal').style.display = 'flex';
+}
+
+function closeTxnModal() { $('txn-modal').style.display = 'none'; }
+
+async function saveTxn() {
+  $('txn-modal-error').textContent = '';
+  const id = $('txn-id').value;
+  const body = {
+    transaction_date: $('txn-date').value,
+    vendor: $('txn-vendor').value,
+    place: $('txn-place').value || null,
+    amount: parseFloat($('txn-amount').value),
+    transaction_type: $('txn-type').value,
+    category: $('txn-category').value || null,
+  };
+  try {
+    if (id) { await api('PATCH', `/transactions/${id}`, body); }
+    else { await api('POST', '/transactions', body); }
+    closeTxnModal();
+    loadTransactions();
+    loadDashboard();
+    showToast(id ? 'Transaction updated' : 'Transaction added');
+  } catch(e) { $('txn-modal-error').textContent = e.message; }
+}
+
+async function deleteTxn(id) {
+  if (!confirm('Delete this transaction?')) return;
+  try {
+    await api('DELETE', `/transactions/${id}`);
+    loadTransactions(); loadDashboard();
+    showToast('Transaction deleted');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Upload ─────────────────────────────────────────────────────────────
+async function uploadStatement() {
+  const file = $('stmt-file').files[0];
+  if (!file) return;
+  $('stmt-status').textContent = '⏳ Uploading…';
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const job = await apiUpload('/uploads/statements', fd);
+    $('stmt-status').textContent = `✅ Job #${job.id} queued – status: ${job.status}`;
+    showToast('Statement uploaded – extraction running in background');
+    pollJob(job.id, 'stmt-status');
+    loadJobs();
+  } catch(e) {
+    $('stmt-status').textContent = `❌ ${e.message}`;
+    showToast(e.message, 'error');
+  }
+  $('stmt-file').value = '';
+}
+
+async function uploadBill() {
+  const file = $('bill-file').files[0];
+  if (!file) return;
+  $('bill-status').textContent = '⏳ Uploading…';
+  const fd = new FormData(); fd.append('file', file);
+  try {
+    const job = await apiUpload('/uploads/bills', fd);
+    $('bill-status').textContent = `✅ Job #${job.id} queued – status: ${job.status}`;
+    showToast('Bill uploaded – extraction running in background');
+    pollJob(job.id, 'bill-status');
+    loadJobs();
+  } catch(e) {
+    $('bill-status').textContent = `❌ ${e.message}`;
+    showToast(e.message, 'error');
+  }
+  $('bill-file').value = '';
+}
+
+function pollJob(jobId, statusEl) {
+  const interval = setInterval(async () => {
+    try {
+      const job = await api('GET', `/uploads/jobs/${jobId}`);
+      $(statusEl).textContent = `Job #${job.id}: ${job.status}${job.extracted_count ? ` – ${job.extracted_count} transactions` : ''}${job.error_message ? ' – ' + job.error_message : ''}`;
+      if (job.status === 'completed' || job.status === 'failed') {
+        clearInterval(interval);
+        loadJobs();
+        if (job.status === 'completed') { loadTransactions(); loadDashboard(); }
+      }
+    } catch { clearInterval(interval); }
+  }, 3000);
+}
+
+async function loadJobs() {
+  try {
+    const jobs = await api('GET', '/uploads/jobs?limit=20');
+    $('jobs-table').innerHTML = jobs.map(j => `
+      <tr>
+        <td>${j.file_name}</td>
+        <td>${j.file_type}</td>
+        <td><span class="badge badge-${j.status}">${j.status}</span></td>
+        <td>${j.extracted_count}</td>
+        <td class="text-muted" style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${j.error_message || '—'}</td>
+        <td>${new Date(j.created_at).toLocaleString('en-CA')}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="text-muted">No jobs yet</td></tr>';
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Budgets ────────────────────────────────────────────────────────────
+async function saveBudget() {
+  $('b-error').textContent = '';
+  try {
+    await api('POST', '/budgets', {
+      month: $('b-month').value,
+      total_budget: parseFloat($('b-amount').value),
+      alert_threshold_percent: parseFloat($('b-threshold').value) || 100,
+      whatsapp_enabled: $('b-wa').checked
+    });
+    showToast('Budget saved');
+    loadBudgets(); loadAlerts();
+  } catch(e) { $('b-error').textContent = e.message; }
+}
+
+async function loadBudgets() {
+  try {
+    const budgets = await api('GET', '/budgets');
+    $('budgets-table').innerHTML = budgets.map(b => `
+      <tr>
+        <td>${b.month}</td>
+        <td>${fmt(b.total_budget)}</td>
+        <td>${b.alert_threshold_percent}%</td>
+        <td>${b.whatsapp_enabled ? '✅' : '—'}</td>
+        <td><button class="btn-sm btn-danger" onclick="deleteBudget('${b.month}')">Del</button></td>
+      </tr>`).join('') || '<tr><td colspan="5" class="text-muted">None set</td></tr>';
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+async function deleteBudget(month) {
+  if (!confirm(`Delete budget for ${month}?`)) return;
+  try { await api('DELETE', `/budgets/${month}`); showToast('Budget deleted'); loadBudgets(); }
+  catch(e) { showToast(e.message, 'error'); }
+}
+
+async function loadAlerts() {
+  try {
+    const alerts = await api('GET', '/alerts?limit=20');
+    $('alerts-table').innerHTML = alerts.map(a => `
+      <tr>
+        <td>${a.month}</td>
+        <td class="text-red">${fmt(a.spent_amount)}</td>
+        <td>${fmt(a.budget_amount)}</td>
+        <td class="text-yellow">${fmt(a.over_by)}</td>
+        <td><span class="badge badge-${a.whatsapp_status === 'sent' ? 'completed' : a.whatsapp_status === 'failed' ? 'failed' : 'pending'}">${a.whatsapp_status}</span></td>
+        <td>${new Date(a.created_at).toLocaleString('en-CA')}</td>
+      </tr>`).join('') || '<tr><td colspan="6" class="text-muted">No alerts yet</td></tr>';
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Settings ───────────────────────────────────────────────────────────
+function loadSettings() {
+  if (!currentUser) return;
+  $('s-name').value = currentUser.display_name || '';
+  const wa = currentUser.whatsapp_number || '';
+  $('s-wa').value = wa.replace('whatsapp:', '');
+  $('s-pw').value = '';
+  $('s-msg').textContent = '';
+}
+
+async function saveSettings() {
+  $('s-msg').textContent = '';
+  const body = {};
+  if ($('s-name').value) body.display_name = $('s-name').value;
+  const wa = $('s-wa').value.trim();
+  if (wa) body.whatsapp_number = wa.startsWith('whatsapp:') ? wa : `whatsapp:${wa.startsWith('+') ? wa : '+' + wa}`;
+  else body.whatsapp_number = null;
+  if ($('s-pw').value) body.password = $('s-pw').value;
+  try {
+    currentUser = await api('PATCH', '/auth/me', body);
+    $('nav-username').textContent = currentUser.display_name;
+    $('s-msg').textContent = '✅ Changes saved';
+    showToast('Profile updated');
+  } catch(e) { $('s-msg').style.color = 'var(--danger)'; $('s-msg').textContent = e.message; }
+}
+
+async function testWhatsApp() {
+  try {
+    await api('POST', '/alerts/test-whatsapp');
+    showToast('Test WhatsApp sent successfully!');
+  } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ── Tab routing ────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  $(`tab-${name}`).classList.add('active');
+  document.querySelector(`[onclick="showTab('${name}')"]`).classList.add('active');
+
+  if (name === 'transactions') loadTransactions();
+  if (name === 'upload') loadJobs();
+  if (name === 'budgets') { loadBudgets(); loadAlerts(); }
+  if (name === 'settings') loadSettings();
+  if (name === 'dashboard') loadDashboard();
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+(async () => {
+  if (TOKEN) {
+    try { await bootApp(); return; } catch {}
+  }
+  // Show login
+})();
+</script>
+</body>
+</html>
